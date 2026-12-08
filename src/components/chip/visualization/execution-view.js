@@ -40,11 +40,11 @@
     panel.className = 'mcu-panel';
     // Open beside a wide diagram; collapsed in a narrow pane (e.g. openbox "All") so the diagram stays visible.
     panel.open = (main.clientWidth || window.innerWidth) >= 900;
-    panel.innerHTML = '<summary>MCU state <span class="mcu-summary"></span></summary><div class="mcu-body">' +
+    panel.innerHTML = '<summary>MCU state</summary><div class="mcu-body">' +
       '<p class="mcu-image"></p>' +
       '<section class="mcu-next" aria-label="Next instruction"><h3>Next instruction</h3><code class="mcu-instruction"></code><p class="mcu-line"></p></section>' +
       '<section aria-label="Core registers"><h3>Core registers</h3><div class="mcu-registers"></div></section>' +
-      '<section aria-label="Pins"><h3>Port pins <small>click an input pin to change its placeholder level</small></h3><div class="mcu-pins"></div></section>' +
+      '<section aria-label="Pins"><h3 title="Click an undriven pin to change its input level (placeholder for a board signal)">Port pins</h3><div class="mcu-pins"></div></section>' +
       '<section aria-label="Program variables"><h3>Variables</h3><div class="mcu-variables"></div></section>' +
       '<section aria-label="Time"><h3>Time</h3><p class="mcu-time"></p></section>' +
       '<section aria-label="Events"><h3>Events</h3><ol class="mcu-events"></ol></section>' +
@@ -141,11 +141,9 @@
       $('#mcu-reset').disabled = !programmed;
       $('#mcu-run').disabled = !programmed;
       $('#mcu-run').textContent = running ? 'Pause' : 'Run';
-      const where = session.where(state.pc);
-      if (!programmed) status('Not programmed · build in scripts, then Flash from the board', '');
-      else if (running) status('Running' + (speed === 'slow' ? ' · 4 instructions/s' : ''), 'running');
-      else status((stopMessage || 'Paused') + ' · PC ' + where, stopMessage ? 'stopped' : '');
-      p('.mcu-summary').textContent = programmed ? (running ? 'running' : 'paused') + ' · PC ' + hex(state.pc, 4) : 'not programmed';
+      if (!programmed) status('Not programmed', '');
+      else if (running) status('Running', 'running');
+      else status(stopMessage || 'Paused', stopMessage ? 'stopped' : '');
       p('.mcu-image').textContent = programmed
         ? 'Programmed: ' + session.image.target + ' · ' + session.image.compiler + ' · ' + session.image.byteCount + ' bytes · ' + session.image.imageId.slice(0, 8)
         : 'No program. Build the C8051F500 target in scripts, then press Flash on the board.';

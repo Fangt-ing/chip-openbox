@@ -17,20 +17,28 @@
       window.addEventListener('resize', () => this.rebuild());
     }
     point(element, side) {
-      const box = element.getBoundingClientRect(), matrix = this.svg.getScreenCTM();
+      const box = element.getBoundingClientRect(), matrix = window.ChipOpenboxSvgScreen.matrix(this.svg);
       if (!matrix) return { x:0, y:0 };
       const point = new DOMPoint(side === 'left' ? box.left : side === 'right' ? box.right : box.left + box.width / 2,
         side === 'top' ? box.top : side === 'bottom' ? box.bottom : box.top + box.height / 2).matrixTransform(matrix.inverse());
       point.owner=element.closest('.file-card')?.dataset.file?'scripts.file.'+element.closest('.file-card').dataset.file:'scripting.'+(element.closest('.process-card')?.dataset.stage||element.id);
       return point;
     }
-    path(id, stage, d, from, to) {
+    path(id, stage, d, from, to, head = false) {
       const path = document.createElementNS(NS, 'path');
       path.id = 'wire-' + id;
       path.dataset.stage = stage;
       path.setAttribute('d', d);
-      path.setAttribute('class', 'wire' + (stage === this.active ? ' active' : ''));
+      path.setAttribute('class', 'wire' + (head ? ' wire-headed' : '') + (stage === this.active ? ' active' : ''));
       this.group.append(path);
+      // Downward arrowhead drawn as a triangle: Firefox misplaces SVG markers on vertical wire ends under canvas zoom.
+      if (head) {
+        const tip = document.createElementNS(NS, 'path');
+        tip.setAttribute('d', 'M ' + (to.x - 3.5) + ' ' + (to.y - 7) + ' H ' + (to.x + 3.5) + ' L ' + to.x + ' ' + to.y + ' Z');
+        tip.setAttribute('class', 'wire-head' + (stage === this.active ? ' active' : ''));
+        tip.dataset.stage = stage;
+        this.group.append(tip);
+      }
       const ports=[from,to].map((p,i)=>{
         const circle=document.createElementNS(NS,'circle');
         for(const [k,v] of Object.entries({cx:p.x,cy:p.y,r:2,class:'source-wire-port'}))circle.setAttribute(k,v);
@@ -76,13 +84,16 @@
         const from = this.point(document.querySelector('#stage-' + key), 'bottom');
         const next = document.querySelector('#stage-' + keys[index + 1] + ' summary');
         const to = this.point(next, 'top');
-        this.path(key + '-next', keys[index + 1], 'M ' + from.x + ' ' + from.y + ' V ' + ((from.y+to.y)/2) + ' H ' + to.x + ' V ' + to.y,from,to);
+        // Aligned stages get one straight segment: a sub-pixel horizontal step misplaces the arrowhead when zoomed.
+        const straight = Math.abs(from.x - to.x) < 0.5;
+        if (straight) to.x = from.x;
+        this.path(key + '-next', keys[index + 1], 'M ' + from.x + ' ' + from.y + (straight ? '' : ' V ' + ((from.y+to.y)/2) + ' H ' + to.x) + ' V ' + to.y,from,to,true);
       });
       this.objects.finish();
     }
     select(key) {
       this.active = key;
-      this.group.querySelectorAll('.wire').forEach(path => path.classList.toggle('active', path.dataset.stage === key));
+      this.group.querySelectorAll('.wire, .wire-head').forEach(path => path.classList.toggle('active', path.dataset.stage === key));
     }
   }
   window.ChipOpenboxConnections = { SourceConnections };

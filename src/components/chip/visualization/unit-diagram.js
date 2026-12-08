@@ -37,7 +37,7 @@
    if(others.some(o=>overlaps(best,o))){const xs=[best.x,...others.flatMap(o=>[o.x-r.w-8,o.x+o.w+8])],ys=[best.y,...others.flatMap(o=>[o.y-r.h-8,o.y+o.h+8])];let score=Infinity,candidate=null;for(const x of xs)for(const y of ys){if(x<20||y<28)continue;const box={x,y,w:r.w,h:r.h},cost=(x-best.x)**2+(y-best.y)**2;if(cost<score&&!others.some(o=>overlaps(box,o))){candidate=box;score=cost;}}if(!candidate)return;best=candidate;}
    r.x=best.x;r.y=best.y;place(r);signature='';updateEdges();onChange();
   }
-  for(const spec of diagram.units){const group=node('g',{class:'functional-unit','data-unit':spec.id},undefined,unitLayer),shape=node(spec.shape==='mux'||spec.shape==='and'?'path':'rect',{rx:2},undefined,group),label=node('text',{x:0,y:0,class:'functional-name'},spec.name,group);window.ChipOpenboxDiagramObjects.unit(group,{id:prefix+'.'+spec.id,name:spec.fullName||spec.name,reference:spec.reference||diagram.reference,label});node('title',{},(spec.description||spec.name)+'. Drag the box body to move.',group);const value=spec.value?node('text',{x:0,y:0,class:'functional-value'},spec.value,group):null;const r={spec,group,shape,label,value,ports:[],captions:[],x:spec.x,y:spec.y,w:spec.w,h:spec.h};for(const c of spec.captions||[])r.captions.push(node('text',{class:'functional-caption'},c.text,group));for(const port of spec.ports||[])r.ports.push(terminal(group,spec.id+'.'+port.id,spec.id,port));records.set(spec.id,r);place(r);const scene=window.ChipOpenboxDiagram;const model=scene.add({id:prefix+'.'+spec.id,role:'box',name:spec.name,element:group,parent:scene.objects.get(prefix)});model.view={bounds:()=>({x:r.x,y:r.y,w:r.w,h:r.h}),point:e=>new DOMPoint(e.clientX,e.clientY).matrixTransform(svg.getScreenCTM().inverse()),move:target=>move(r,target)};model.bindGesture(group,'move');}
+  for(const spec of diagram.units){const group=node('g',{class:'functional-unit','data-unit':spec.id},undefined,unitLayer),shape=node(spec.shape==='mux'||spec.shape==='and'?'path':'rect',{rx:2},undefined,group),label=node('text',{x:0,y:0,class:'functional-name'},spec.name,group);window.ChipOpenboxDiagramObjects.unit(group,{id:prefix+'.'+spec.id,name:spec.fullName||spec.name,reference:spec.reference||diagram.reference,label});node('title',{},(spec.description||spec.name)+'. Drag the box body to move.',group);const value=spec.value?node('text',{x:0,y:0,class:'functional-value'},spec.value,group):null;const r={spec,group,shape,label,value,ports:[],captions:[],x:spec.x,y:spec.y,w:spec.w,h:spec.h};for(const c of spec.captions||[])r.captions.push(node('text',{class:'functional-caption'},c.text,group));for(const port of spec.ports||[])r.ports.push(terminal(group,spec.id+'.'+port.id,spec.id,port));records.set(spec.id,r);place(r);const scene=window.ChipOpenboxDiagram;const model=scene.add({id:prefix+'.'+spec.id,role:'box',name:spec.name,element:group,parent:scene.objects.get(prefix)});model.view={bounds:()=>({x:r.x,y:r.y,w:r.w,h:r.h}),point:e=>new DOMPoint(e.clientX,e.clientY).matrixTransform(window.ChipOpenboxSvgScreen.matrix(svg).inverse()),move:target=>move(r,target)};model.bindGesture(group,'move');}
   for(const spec of diagram.ports){const item=terminal(edgeLayer,'boundary.'+spec.id,'boundary:'+spec.id,spec);item.boundary=true;item.x=spec.side==='left'?0:diagram.width;item.y=spec.y;item.element.setAttribute('cx',item.x);item.element.setAttribute('cy',item.y);item.label=node('text',{x:item.x+(spec.side==='left'?8:-8),y:item.y-8,class:'functional-boundary-label','text-anchor':spec.side==='left'?'start':'end'},spec.label,edgeLayer);boundary.set(spec.id,item);}
   const annotations=(diagram.labels||[]).map(label=>node('text',{x:label.x,y:label.y,class:'functional-note','text-anchor':label.anchor||'start'},label.text,unitLayer));
   function blocked(a,b,rect){return Math.abs(a.y-b.y)<.01?a.y>rect.y+.01&&a.y<rect.y+rect.h-.01&&Math.max(a.x,b.x)>rect.x+.01&&Math.min(a.x,b.x)<rect.x+rect.w-.01:a.x>rect.x+.01&&a.x<rect.x+rect.w-.01&&Math.max(a.y,b.y)>rect.y+.01&&Math.min(a.y,b.y)<rect.y+rect.h-.01;}
@@ -65,7 +65,7 @@
     const dots=[];for(const point of candidates.values()){if([...terminals.values()].some(p=>Math.hypot(p.x-point.x,p.y-point.y)<2))continue;const dirs=new Set();for(const[a,b]of segments){if(Math.abs(a.y-b.y)<.01&&Math.abs(a.y-point.y)<.02&&point.x>=Math.min(a.x,b.x)-.01&&point.x<=Math.max(a.x,b.x)+.01){if(Math.min(a.x,b.x)<point.x-.02)dirs.add('l');if(Math.max(a.x,b.x)>point.x+.02)dirs.add('r');}if(Math.abs(a.x-b.x)<.01&&Math.abs(a.x-point.x)<.02&&point.y>=Math.min(a.y,b.y)-.01&&point.y<=Math.max(a.y,b.y)+.01){if(Math.min(a.y,b.y)<point.y-.02)dirs.add('u');if(Math.max(a.y,b.y)>point.y+.02)dirs.add('d');}}
      if(dirs.size<3)continue;const dot=node('circle',{cx:point.x,cy:point.y,r:1.6,class:'functional-junction'},undefined,junctionLayer);window.ChipOpenboxDiagramObjects.object(dot,{type:'junction',id:net+'.junction.'+key(point)});dots.push(dot);}junctions.set(net,dots);}
   }
-  const footer=document.createElement('div');footer.className='functional-reference';const link=document.createElement('a');link.textContent=diagram.reference.section;link.href=window.ChipOpenboxSourceDocuments.resolve(diagram.reference).href;link.target='_blank';link.rel='noopener';const note=document.createElement('span');note.textContent=diagram.note;footer.append(link,note);container.append(footer);
+  const footer=document.createElement('div');footer.className='functional-reference';const link=document.createElement('a');link.textContent=diagram.reference.section;link.href=window.ChipOpenboxSourceDocuments.resolve(diagram.reference).href;link.target='_blank';link.rel='noopener';footer.append(link);container.append(footer);
   function fitFrame(){
    const footprints=[...records.values()].map(r=>{
     const extra=r.spec.shape==='mux'?Math.max(0,(r.label.getBBox().width-r.w)/2):0,above=r.spec.shape==='mux'?22:0;
@@ -120,7 +120,7 @@
    fitFrame();
    compacted=true;
   }
-  function updateEdges(){if(!card.open||card.hidden||!svg.getScreenCTM())return;
+  function updateEdges(){if(!card.open||card.hidden||!window.ChipOpenboxSvgScreen.matrix(svg))return;
    if(!fitted){for(const r of records.values()){
     if(r.spec.shape==='mux') {
      const inlets=r.ports.filter(p=>p.side==='left'&&p.direction==='input').sort((a,b)=>(a.at??.5)-(b.at??.5));
@@ -136,7 +136,7 @@
     }
     place(r);
    }compactLayout();fitted=true;}
-   const matrix=svg.getScreenCTM(),inverse=matrix.inverse(),box=card.getBoundingClientRect(),scale=box.width/card.offsetWidth;for(const item of boundary.values()){const old=new DOMPoint(0,item.y).matrixTransform(matrix);item.x=new DOMPoint(item.side==='left'?box.left+card.clientLeft*scale:box.left+(card.clientLeft+card.clientWidth)*scale,old.y).matrixTransform(inverse).x;item.element.setAttribute('cx',item.x);item.label.setAttribute('x',item.x+(item.side==='left'?8:-8));}
+   const matrix=window.ChipOpenboxSvgScreen.matrix(svg),inverse=matrix.inverse(),box=card.getBoundingClientRect(),scale=box.width/card.offsetWidth;for(const item of boundary.values()){const old=new DOMPoint(0,item.y).matrixTransform(matrix);item.x=new DOMPoint(item.side==='left'?box.left+card.clientLeft*scale:box.left+(card.clientLeft+card.clientWidth)*scale,old.y).matrixTransform(inverse).x;item.element.setAttribute('cx',item.x);item.label.setAttribute('x',item.x+(item.side==='left'?8:-8));}
    const next=JSON.stringify([[...records.values()].map(r=>[r.x,r.y,r.w,r.h]),[...boundary.values()].map(p=>p.x)]);if(next===signature)return;signature=next;for(const route of routes)drawRoute(route);updateJunctions();objects.finish();
   }
   // A unit's value text can change after fitting (live execution values). A value that fits is re-centred;
@@ -144,7 +144,7 @@
   // boxes and wires are laid out as if the value had been there from the start.
   svg.addEventListener('unit-value',event=>{
    const r=records.get(event.target.closest?.('[data-unit]')?.dataset.unit);
-   if(!r||!fitted||r.spec.shape==='mux'||!svg.getScreenCTM())return;
+   if(!r||!fitted||r.spec.shape==='mux'||!window.ChipOpenboxSvgScreen.matrix(svg))return;
    const metrics=window.ChipOpenboxUnitBox.fit([r.label,...(r.value?[r.value]:[])]);
    if(metrics.w<=r.w&&metrics.h<=r.h){r.metrics=metrics;place(r);return;}
    for(const item of records.values()){item.x=item.spec.x;item.y=item.spec.y;item.w=item.spec.w;item.h=item.spec.h;}

@@ -70,7 +70,7 @@
         node('animateMotion',{path:d,dur:'2.8s',begin:(-i*.12)+'s',repeatCount:'indefinite'},undefined,dot);
       }
     }
-    function svgPoint(event) {return new DOMPoint(event.clientX,event.clientY).matrixTransform(svg.getScreenCTM().inverse());}
+    function svgPoint(event) {return new DOMPoint(event.clientX,event.clientY).matrixTransform(window.ChipOpenboxSvgScreen.matrix(svg).inverse());}
     function placeLabel(group,id) {
       const p=positions[id];group.setAttribute('transform','translate('+p.x+' '+p.y+')');
       group.dataset.x=p.x;group.dataset.y=p.y;
@@ -206,7 +206,7 @@
     }
     function updateEdges() {
       if(!card.open||card.hidden)return;
-      const matrix=svg.getScreenCTM();if(!matrix||!svg.clientWidth||!svg.clientHeight)return;
+      const matrix=window.ChipOpenboxSvgScreen.matrix(svg);if(!matrix||!svg.clientWidth||!svg.clientHeight)return;
       const bounds=card.getBoundingClientRect(),scale=bounds.width/card.offsetWidth;
       const left=bounds.left+card.clientLeft*scale,right=left+card.clientWidth*scale,inverse=matrix.inverse();
       for(const net of edgeConnections) {

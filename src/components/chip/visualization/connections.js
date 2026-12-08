@@ -12,7 +12,7 @@
     function begin() {
       objects.begin();
       slots=new Map();records=[];
-      const inverse=svg.getScreenCTM().inverse();
+      const inverse=window.ChipOpenboxSvgScreen.matrix(svg).inverse();
       const representatives=new Map([...blocks].map(([id,e])=>{const shown=display(id);return [shown?.id||id,shown?.element||e];}));
       obstacles=[...representatives].map(([id,e])=>{const r=e.getBoundingClientRect(),a=new DOMPoint(r.left,r.top).matrixTransform(inverse),b=new DOMPoint(r.right,r.bottom).matrixTransform(inverse);return {owner:id,x:a.x-3,y:a.y-3,w:b.x-a.x+6,h:b.y-a.y+6};});
     }
@@ -24,14 +24,14 @@
     function side(owner,key,fallback){return port(owner,key)?.side||fallback;}
     function point(owner,side,key) {
       const anchor=port(owner,key);
-      if(anchor){const r=anchor.element.getBoundingClientRect();return new DOMPoint(r.left+r.width/2,r.top+r.height/2).matrixTransform(svg.getScreenCTM().inverse());}
+      if(anchor){const r=anchor.element.getBoundingClientRect();return new DOMPoint(r.left+r.width/2,r.top+r.height/2).matrixTransform(window.ChipOpenboxSvgScreen.matrix(svg).inverse());}
       const target=element(owner),bounds=target.getBoundingClientRect();
       const shown=display(owner);const header=(!shown||shown.model.role==='block')&&blocks.has(owner)?target.querySelector('summary').getBoundingClientRect():bounds;
       const list=(slots.get((shown?.id||owner)+'|'+side)||[]).slice().sort(),index=list.indexOf(key);
       const fraction=index<0?.5:.08+.84*(index+.5)/list.length;
       const x=side==='left'?bounds.left:side==='right'?bounds.right:bounds.left+bounds.width*fraction;
       const y=side==='top'?bounds.top:side==='bottom'?bounds.bottom:header.top+header.height*fraction;
-      return new DOMPoint(x,y).matrixTransform(svg.getScreenCTM().inverse());
+      return new DOMPoint(x,y).matrixTransform(window.ChipOpenboxSvgScreen.matrix(svg).inverse());
     }
     function sides(a,b) {
       const visible=e=>e.closest('[data-diagram-role]')?.diagramNode?.representative().element||e;

@@ -14,7 +14,6 @@ main.has-mcu-panel { position:relative; }
   border:1px solid #cbd7e1; border-radius:3px; background:#fffffff2; box-shadow:0 4px 16px #22384e1c; font:12px "Segoe UI",sans-serif; color:#22384e; }
 .mcu-panel > summary { padding:7px 10px; cursor:pointer; font-weight:600; list-style-position:inside; border-bottom:1px solid transparent; }
 .mcu-panel[open] > summary { border-bottom-color:#dfe8ee; }
-.mcu-summary { font-weight:400; color:#5c7085; margin-left:6px; }
 .mcu-body { overflow:auto; padding:4px 10px 10px; }
 .mcu-body h3 { margin:10px 0 4px; font-size:11px; font-weight:600; color:#5c7085; text-transform:uppercase; letter-spacing:.04em; }
 .mcu-body h3 small { text-transform:none; letter-spacing:0; font-weight:400; }

@@ -424,7 +424,7 @@
     const timer = n => {
       const value = n < 2 ? device.get('TH' + n) << 8 | device.get('TL' + n) : device.get('TMR' + n + 'H') << 8 | device.get('TMR' + n + 'L');
       const running = n < 2 ? (device.get('TCON') >> (n ? 6 : 4)) & 1 : (device.get('TMR' + n + 'CN') >> 2) & 1;
-      return 'T' + n + ' ' + h(value, 4) + (running ? ' · run' : ' · stop');
+      return h(value, 4) + (running ? ' · run' : ' · stop');
     };
     const sfr = last('sfr'), data = last('data');
     const serving = core.inService.length ? state.last?.interrupt?.name || 'interrupt' : null;
@@ -432,32 +432,31 @@
     const ports = [0, 1, 2, 3, 4];
     const psw = state.psw;
     return [
-      ['pc', 'pc', 'PC ' + h(state.pc, 4)],
-      ['pc', 'address', 'fetch ' + h(state.pc, 4)],
+      ['pc', 'pc', h(state.pc, 4)],
       ['pipeline', 'buffer', state.next ? Array.from({ length: state.next.bytes }, (_, i) => h(session.code[(state.pc + i) & 0xFFFF]).slice(2)).join(' ') : '—'],
       ['control', 'decode', state.next ? state.next.text.slice(0, 24) : '—'],
       ['alu', 'flags', 'CY' + (psw >> 7 & 1) + ' AC' + (psw >> 6 & 1) + ' OV' + (psw >> 2 & 1) + ' P' + (psw & 1)],
-      ['registers', 'acc', 'ACC ' + h(state.acc)],
-      ['registers', 'b', 'B ' + h(state.b)],
-      ['registers', 'psw', 'PSW ' + h(psw) + ' · bank ' + state.bank],
-      ['pointers', 'dptr', 'DPTR ' + h(state.dptr, 4)],
-      ['pointers', 'sp', 'SP ' + h(state.sp)],
+      ['registers', 'acc', h(state.acc)],
+      ['registers', 'b', h(state.b)],
+      ['registers', 'psw', h(psw) + ' · bank ' + state.bank],
+      ['pointers', 'dptr', h(state.dptr, 4)],
+      ['pointers', 'sp', h(state.sp)],
       ['sram-address', 'address', data ? data.operation + ' ' + h(data.address) : '—'],
-      ['sfr-interface', 'page', 'SFRPAGE ' + h(device.page)],
+      ['sfr-interface', 'page', h(device.page)],
       ['sfr-interface', 'address', sfr ? sfr.operation + ' ' + h(sfr.address) : '—'],
-      ['interrupts', 'enable', 'IE ' + h(device.get('IE')) + (device.bit('IE', 7) ? ' · EA on' : ' · EA off')],
+      ['interrupts', 'enable', h(device.get('IE')) + (device.bit('IE', 7) ? ' · EA on' : ' · EA off')],
       ['interrupts', 'flags', pending.length ? 'pending ' + pending.join(', ').slice(0, 18) : 'none pending'],
       ['interrupts', 'handler', serving ? 'serving ' + serving : 'main program'],
-      ['power-control', 'pcon', 'PCON ' + h(device.get('PCON'))],
-      ['reset', 'src', 'RSTSRC ' + h(device.get('RSTSRC')) + ' · ' + device.resetCause],
+      ['power-control', 'pcon', h(device.get('PCON'))],
+      ['reset', 'src', h(device.get('RSTSRC')) + ' · ' + device.resetCause],
       ['timers', 't0', timer(0)], ['timers', 't1', timer(1)], ['timers', 't2', timer(2)], ['timers', 't3', timer(3)],
-      ['timers', 'control', 'TMOD ' + h(device.get('TMOD')) + ' TCON ' + h(device.get('TCON'))],
-      ['pca', 'counter', 'PCA0 ' + h(device.get('PCA0H') << 8 | device.get('PCA0L'), 4)],
+      ['timers', 'control', h(device.get('TMOD')) + ' / ' + h(device.get('TCON'))],
+      ['pca', 'counter', h(device.get('PCA0H') << 8 | device.get('PCA0L'), 4)],
       ['pca', 'control', device.bit('PCA0MD', 6) ? 'watchdog running' : 'watchdog off'],
-      ['ports', 'latch', 'latch ' + ports.map(p => h(device.latch(p)).slice(2)).join(' ')],
-      ['ports', 'pads', 'pins ' + ports.map(p => h(device.pins(p)).slice(2)).join(' ')],
+      ['ports', 'latch', ports.map(p => h(device.latch(p)).slice(2)).join(' ')],
+      ['ports', 'pads', ports.map(p => h(device.pins(p)).slice(2)).join(' ')],
       ['ports', 'config', 'MDOUT ' + ports.map(p => h(device.get('P' + p + 'MDOUT', 0x0F)).slice(2)).join(' ')],
-      ['crossbar', 'regs', 'XBR2 ' + h(device.get('XBR2', 0x0F)) + (device.bit('XBR2', 6) ? ' · on' : ' · off')]
+      ['crossbar', 'regs', 'XBR2 ' + h(device.get('XBR2', 0x0F)) + (device.bit('XBR2', 6) ? ' · XBARE on' : ' · XBARE off')]
     ];
   }
   // What the chip view needs to execute programs on this target.

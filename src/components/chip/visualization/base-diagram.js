@@ -155,7 +155,7 @@
   }
   function point(element, side) {
     const box = element.getBoundingClientRect();
-    const matrix = svg.getScreenCTM();
+    const matrix = window.ChipOpenboxSvgScreen.matrix(svg);
     if (!matrix) return { x:0, y:0 };
     // Map viewport coordinates back into SVG space at any canvas zoom.
     return new DOMPoint(side === 'left' ? box.left : box.right, box.top + box.height / 2)
