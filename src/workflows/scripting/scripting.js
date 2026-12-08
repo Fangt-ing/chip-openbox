@@ -27,7 +27,9 @@
         imageId: result.fingerprint, profileId: result.profileId, target: result.target,
         compiler: result.compiler, optimization: result.optimization,
         byteCount: result.image.byteCount, hex: result.outputs.hex,
-        bytes: result.image.bytes.map(({ address, value }) => ({ address, value }))
+        bytes: result.image.bytes.map(({ address, value }) => ({ address, value })),
+        // Symbols and C source lines by address, when the toolchain provides them (SDCC path).
+        ...(result.debug ? { debug: result.debug } : {})
       };
     }
     busy(key) { return this.inFlight?.key === key; }

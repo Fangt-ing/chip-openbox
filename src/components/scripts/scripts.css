@@ -70,6 +70,7 @@ input[type=range] { width:180px; min-width:90px; height:5px; accent-color:var(--
 #compiler { width:225px; }
 .build-status { margin-left:auto; font-size:13px; line-height:20px; flex:1; min-width:200px; }
 .build-status.error { color:var(--error); }
+.target-warning { font-size:12px; line-height:18px; padding:1px 8px; border:1px solid #c98a1a; border-radius:3px; background:#fff6e5; color:#7a4a00; }
 .provider-note { margin:0; padding:0 24px 14px; color:var(--muted); font-size:12px; line-height:18px; }
 .provider-note a { color:#007d86; }
 .file-header .file-minimize { margin-left:auto; font-size:18px; }

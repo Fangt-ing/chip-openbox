@@ -5,7 +5,14 @@
   const channel = window.ChipOpenboxChannel.connect('scripts');
   window.ChipOpenboxPorts.observe(channel, { 'image-out':{ selector:'#stage-export summary', side:'right' } });
   let publishedKey;
-  const names = ['main.c', 'config.h', 'startup.c', 'vectors.c', 'linker.ld'];
+  // Each build profile brings its own input files (an SDCC profile has no linker script).
+  const fileNames = () => Object.keys(workflow.profiles[state.target].files);
+  const gccOptimizations = [
+    { value: '0', label: '-O0 (none)' }, { value: '1', label: '-O1' }, { value: '2', label: '-O2' }, { value: 's', label: '-Os (size)' }
+  ];
+  const optimizations = target => workflow.profiles[target].optimizations || gccOptimizations;
+  const defaultDescriptions = Object.fromEntries([...document.querySelectorAll('.process-card')].map(card => [card.dataset.stage, card.querySelector('.process-description').textContent]));
+  let chipTarget = null;
   const stageKeys = ['preprocess', 'compile', 'assemble', 'link', 'export'];
   const state = {
     defaults: { ...workflow.defaultFiles }, editors: new Map(),
@@ -25,14 +32,24 @@
     publishedKey = signature;
     channel.send('scripts:image', { image: workflow.image(key) });
   }
-  channel.subscribe(message => { if (message.type === 'host:sync') publishImage(true); });
+  channel.subscribe(message => {
+    if (message.type === 'host:sync') publishImage(true);
+    if (message.type === 'host:sync' || message.type === 'host:state') { chipTarget = message.payload.chipTarget || null; updateTargetWarning(); }
+  });
+  // Warn when the chip view shows a device this build target cannot be flashed to.
+  function updateTargetWarning() {
+    const warning = $('#target-warning');
+    const mismatch = chipTarget && !chipTarget.buildProfiles.includes(state.target);
+    warning.hidden = !mismatch;
+    warning.textContent = mismatch ? 'Chip view shows ' + chipTarget.label + '; images from this target cannot be flashed to it.' : '';
+  }
   function status(text, error = false) {
     $('#build-status').textContent = text;
     $('#build-status').classList.toggle('error', error);
   }
   function capture() {
     return {
-      files: Object.fromEntries(names.map(name => [name, state.editors.get(name).input.value])),
+      files: Object.fromEntries(fileNames().map(name => [name, state.editors.get(name).input.value])),
       compiler: $('#compiler').value, optimization: $('#optimization').value, target: $('#target').value
     };
   }
@@ -40,7 +57,7 @@
   const currentKey = () => identity(capture());
 function highlight(text) {
   const fragment = document.createDocumentFragment();
-  const pattern = /\/\*[\s\S]*?\*\/|\/\/[^\n]*|"(?:\\.|[^"\\])*"|#[a-zA-Z_]\w*|\b(?:typedef|void|const|volatile|unsigned|char|int|extern|return|for|while|if|else|SECTIONS|ENTRY|COMMON|DISCARD)\b|\b(?:0x[\da-f]+|\d+)(?:u|ul)?\b/gi;
+  const pattern = /\/\*[\s\S]*?\*\/|\/\/[^\n]*|"(?:\\.|[^"\\])*"|#[a-zA-Z_]\w*|\b(?:typedef|void|const|volatile|unsigned|signed|char|short|int|long|extern|static|return|for|while|do|if|else|SECTIONS|ENTRY|COMMON|DISCARD)\b|\b__(?:sfr|sbit|at|interrupt|xdata|idata|pdata|data|code|bit|naked|reentrant|using|critical)\b|\b(?:0x[\da-f]+|\d+)(?:u|ul|l)?\b/gi;
   let previous = 0;
   for (const match of text.matchAll(pattern)) {
     fragment.append(document.createTextNode(text.slice(previous, match.index)));
@@ -66,7 +83,7 @@ function updateEditorInk(name) {
 function renderEditors(files) {
   const root = $('#editors');
   root.replaceChildren();
-  names.forEach(name => {
+  fileNames().forEach(name => {
     const card = document.createElement('article');
     card.className = 'file-card';
     card.dataset.file = name;
@@ -223,7 +240,7 @@ document.addEventListener('keydown', event => { if (event.key === 'Escape') clos
     $('#workspace').setAttribute('aria-busy', String(workflow.pending));
     const participants = !workflow.result(currentKey()) ? []
       : state.activeStage === 'link' ? ['linker.ld']
-      : ['preprocess', 'compile', 'assemble'].includes(state.activeStage) ? names.filter(name => name !== 'linker.ld') : [];
+      : ['preprocess', 'compile', 'assemble'].includes(state.activeStage) ? fileNames().filter(name => !name.endsWith('.ld')) : [];
     state.editors.forEach((item, name) => item.card.classList.toggle('participating', participants.includes(name)));
     diagram.select(state.activeStage);
     publishImage();
@@ -293,15 +310,15 @@ document.addEventListener('keydown', event => { if (event.key === 'Escape') clos
     const url = URL.createObjectURL(new Blob([result.outputs.hex], { type: 'text/plain' }));
     const anchor = document.createElement('a');
     anchor.href = url;
-    anchor.download = '-' + result.profileId + '-' + result.compiler + '.hex';
+    anchor.download = result.profileId + '-' + result.compiler + '.hex';
     anchor.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   });
   function compilerOption(compiler, target) {
     const option = document.createElement('option');
     option.value = compiler.id;
-    option.textContent = target === 'desktop'
-      ? compiler.name.replace(/^x86-64 gcc /, 'GCC ') + ' · x86-64'
+    option.textContent = workflow.profiles[target].toolchain === 'sdcc' ? compiler.name + ' · 8051'
+      : target === 'desktop' ? compiler.name.replace(/^x86-64 gcc /, 'GCC ') + ' · x86-64'
       : compiler.name.replace(/^ARM GCC /, 'Arm GCC ');
     return option;
   }
@@ -309,10 +326,15 @@ document.addEventListener('keydown', event => { if (event.key === 'Escape') clos
     const profile = workflow.profiles[state.target];
     $('#target-label').textContent = profile.label;
     $('#profile-note').textContent = profile.note;
+    document.querySelectorAll('.process-card').forEach(card => {
+      card.querySelector('.process-description').textContent = profile.stageNotes?.[card.dataset.stage] || defaultDescriptions[card.dataset.stage];
+    });
+    updateTargetWarning();
   }
   function setCompilerFallback(target, id) {
     $('#compiler').replaceChildren(compilerOption({
-      id, name: target === 'desktop' ? (id === 'cg122' ? 'x86-64 gcc 12.2' : 'Desktop GCC ' + id) : (id === 'carmug1320' ? 'ARM GCC 13.2.0 (unknown-eabi)' : 'ARM GCC ' + id)
+      id, name: workflow.profiles[target].toolchain === 'sdcc' ? (id === workflow.profiles[target].defaultCompiler ? workflow.profiles[target].defaultCompilerName : 'SDCC ' + id)
+        : target === 'desktop' ? (id === 'cg122' ? 'x86-64 gcc 12.2' : 'Desktop GCC ' + id) : (id === 'carmug1320' ? 'ARM GCC 13.2.0 (unknown-eabi)' : 'ARM GCC ' + id)
     }, target));
   }
   async function loadCompilers(target, selected) {
@@ -323,7 +345,8 @@ document.addEventListener('keydown', event => { if (event.key === 'Escape') clos
       $('#compiler').replaceChildren(...compilers.map(compiler => compilerOption(compiler, target)));
       const actual = compilers.some(compiler => compiler.id === selected) ? selected : workflow.profiles[target].defaultCompiler;
       $('#compiler').value = actual;
-      $('#compiler').title = target === 'desktop' ? 'Live catalog · compatible desktop GCC versions' : 'Live catalog · bare-metal Arm GCC with project build support';
+      $('#compiler').title = workflow.profiles[target].toolchain === 'sdcc' ? 'Live catalog · SDCC versions (8051 code; linked in this browser)'
+        : target === 'desktop' ? 'Live catalog · compatible desktop GCC versions' : 'Live catalog · bare-metal Arm GCC with project build support';
       if (actual !== selected) inputsChanged();
     } catch (error) {
       if (generation === state.compilerGeneration && target === state.target) {
@@ -337,19 +360,33 @@ document.addEventListener('keydown', event => { if (event.key === 'Escape') clos
     state.drafts.set(state.target, previous);
     state.target = $('#target').value;
     const profile = workflow.profiles[state.target];
-    const draft = state.drafts.get(state.target) || { files: profile.files, compiler: profile.defaultCompiler, optimization: '0' };
+    const draft = state.drafts.get(state.target) || { files: profile.files, compiler: profile.defaultCompiler, optimization: profile.defaultOptimization || '0' };
     state.defaults = { ...profile.files };
     state.editors.clear();
     renderEditors(draft.files);
     setCompilerFallback(state.target, draft.compiler);
-    $('#optimization').value = draft.optimization;
+    fillOptimizations(state.target, draft.optimization);
     updateTargetCaption();
     inputsChanged();
     loadCompilers(state.target, draft.compiler);
   }
   $('#target').addEventListener('change', switchTarget);
+  function fillOptimizations(target, selected) {
+    $('#optimization').replaceChildren(...optimizations(target).map(item => {
+      const option = document.createElement('option');
+      option.value = item.value; option.textContent = item.label;
+      return option;
+    }));
+    $('#optimization').value = selected;
+  }
   async function initialize() {
+    $('#target').replaceChildren(...Object.values(workflow.profiles).map(profile => {
+      const option = document.createElement('option');
+      option.value = profile.id; option.textContent = profile.label;
+      return option;
+    }));
     $('#target').value = state.target;
+    fillOptimizations(state.target, workflow.profiles[state.target].defaultOptimization || '0');
     setCompilerFallback(state.target, workflow.DEFAULT_COMPILER);
     renderEditors(state.defaults);
     updateTargetCaption();

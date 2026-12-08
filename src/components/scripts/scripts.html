@@ -12,6 +12,12 @@
   <script defer src="../../common/component-channel.js"></script><script defer src="../../common/visualization/connection-ports.js"></script><script defer src="../../common/visualization/canvas-zoom.js"></script>
   <script defer src="./visualization/connections.js"></script>
   <script defer src="./default-content/profiles.js"></script>
+  <script defer src="../chip/chip-target/c8051f500/sfr-map.js"></script>
+  <script defer src="./default-content/c8051f500/profile.js"></script>
+  <script defer src="../../common/mcs51/isa.js"></script>
+  <script defer src="../../workflows/scripting/toolchain/mcs51-assembler.js"></script>
+  <script defer src="../../workflows/scripting/toolchain/mcs51-linker.js"></script>
+  <script defer src="../../workflows/scripting/integrations/compiler-explorer-sdcc.js"></script>
   <script defer src="../../workflows/scripting/integrations/compiler-explorer.js"></script>
   <script defer src="../../workflows/scripting/scripting.js"></script>
   <link rel="stylesheet" href="../../common/visualization/pane-heading.css"><script defer src="../../common/visualization/pane-heading.js"></script><script defer src="./scripts.js"></script>
@@ -28,11 +34,12 @@
     </nav>
     <span hidden class="target-label" id="target-label">Generic Cortex-M85 · example map</span>
   <section class="toolbar pane-heading" aria-label="Compiler settings">
-    <label>Build target: <select id="target" aria-label="Build target"><option value="cortex-m85" selected>Generic Cortex-M85 · example map</option><option value="desktop">Desktop teaching · x86-64</option><option value="stm32f103c8">STM32F103C8 · Cortex-M3</option></select></label>
+    <label>Build target: <select id="target" aria-label="Build target"></select></label>
     <label>Compiler: <select id="compiler" aria-label="Compiler"><option value="carmug1320">Arm GCC 13.2.0 (unknown-eabi)</option></select></label>
-    <label>Optimization: <select id="optimization" aria-label="Optimization"><option value="0">-O0 (none)</option><option value="1">-O1</option><option value="2">-O2</option><option value="s">-Os (size)</option></select></label>
+    <label>Optimization: <select id="optimization" aria-label="Optimization"></select></label>
     <div class="zoom-controls" role="group" aria-label="Canvas zoom"><button id="zoom-out" type="button" aria-label="Zoom out" title="Zoom out">−</button><button id="zoom-reset" type="button" aria-label="Zoom 100 percent. Reset view to 100 percent" title="Reset view to 100%">100%</button><button id="zoom-in" type="button" aria-label="Zoom in" title="Zoom in">+</button></div>
     <span class="build-status" id="build-status" role="status">Choose a process to see its results.</span>
+    <span class="target-warning" id="target-warning" role="status" data-pane-status data-tone="warning" aria-label="Target warning" hidden></span>
   </section>
   <p class="provider-note" hidden><span id="profile-note">Results are built on click and cached.</span> <a href="https://godbolt.org" target="_blank" rel="noopener">Compiler Explorer</a> requires internet for new builds.</p>
   </header>

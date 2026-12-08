@@ -21,9 +21,11 @@
         workflow: 'flash', status: 'unavailable', implemented: false, image: null,
         message: 'No current build image. Build successfully in scripts first.'
       };
+      // The chip view programs its Flash model when it can execute the image's target,
+      // and reports the outcome back through openbox (chip:flash).
       return {
-        workflow: 'flash', status: 'placeholder', implemented: false, image: this.current(),
-        message: 'Flash placeholder: MCU image preview requested; no memory is programmed.'
+        workflow: 'flash', status: 'requested', implemented: true, image: this.current(),
+        message: 'Flash requested: image sent to the chip view.'
       };
     }
   }

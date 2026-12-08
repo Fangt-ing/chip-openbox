@@ -14,12 +14,15 @@
           title:node.title||node.querySelector('small')?.textContent||'',disabled:node.disabled,
           kind:node.closest('.zoom-controls')?'zoom':node.dataset.workflow?'workflow':'action',primary:node.classList.contains('primary')});
       }
+      // Status texts (data-pane-status) travel with the controls so the openbox heading shows them too.
+      for(const node of root.querySelectorAll('[data-pane-status][id]'))controls.push({type:'status',id:node.id,label:node.getAttribute('aria-label')||node.id,
+        text:node.textContent.trim(),hidden:node.hidden,tone:node.dataset.tone||'',title:node.title||''});
       return {controls,description:description(),pageUrl:pageUrl()};
     }
     function publish(){channel.send('component:view',snapshot());}
     function queue(){if(pending)return;pending=true;queueMicrotask(()=>{pending=false;publish();});}
     root.addEventListener('change',queue);
-    new MutationObserver(queue).observe(root,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:['disabled','title']});
+    new MutationObserver(queue).observe(root,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:['disabled','title','hidden','data-tone']});
     channel.subscribe(message=>{
       if(message.type==='host:sync'||message.type==='host:state'){publish();return;}
       if(message.type!=='view:control')return;
@@ -48,7 +51,7 @@
       const description=typeof payload.description==='string'?payload.description:'';
       panel.heading.querySelector('strong').title=description;
       if(payload.pageUrl){const url=new URL(payload.pageUrl,location.href);if(['file:','http:','https:'].includes(url.protocol)&&url.origin===location.origin)panel.heading.querySelector('.open-separately').href=url.href;}
-      const valid=payload.controls.filter(c=>c&&typeof c.id==='string'&&['select','button','chipset','link'].includes(c.type));
+      const valid=payload.controls.filter(c=>c&&typeof c.id==='string'&&['select','button','chipset','link','status'].includes(c.type));
       const live=new Set(valid.map(c=>c.id));
       for(const [id,item] of panel.items)if(!live.has(id)){item.node.remove();panel.items.delete(id);}
       for(const control of valid) {
@@ -63,6 +66,9 @@
             field=document.createElement('button');node=field;field.type='button';field.className='pane-action';
             field.id='host-'+component+'-'+control.id;
             field.addEventListener('click',()=>send(component,'view:control',{id:control.id}));
+          } else if(control.type==='status') {
+            field=document.createElement('span');node=field;field.className='pane-status';field.setAttribute('role','status');
+            field.id='host-'+component+'-'+control.id;
           } else if(control.type==='link') {
             field=document.createElement('a');node=field;field.className='pane-reference';
             field.id='host-'+component+'-'+control.id;field.target='_blank';field.rel='noopener';
@@ -89,6 +95,9 @@
         } else if(control.type==='button') {
           item.field.textContent=control.text;item.field.dataset.kind=control.kind;
           item.field.setAttribute('aria-label',control.label);item.field.classList.toggle('primary',!!control.primary);
+        } else if(control.type==='status') {
+          item.field.textContent=control.text;item.node.hidden=!!control.hidden||!control.text;item.field.dataset.tone=control.tone||'';
+          item.field.title=control.title||control.text;continue;
         } else if(control.type==='link') {
           const url=new URL(control.href,location.href);
           if(!['https:','http:','file:'].includes(url.protocol)){item.node.hidden=true;continue;}

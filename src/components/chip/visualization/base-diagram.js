@@ -1,7 +1,7 @@
 'use strict';
 // Shared geometry/inspection engine. Architecture and device content are supplied by a registry entry.
 (() => {
- function attach({architecture,instance:example,channel}) {
+ function attach({architecture,instance:example,channel,execution=null}) {
   const packageElement = document.querySelector('#chip-package');
   const scene=window.ChipOpenboxLayeredObjects.createScene({scale:()=>packageElement.getBoundingClientRect().width/packageElement.offsetWidth,onChange:schedule});
   window.ChipOpenboxDiagram=scene;
@@ -284,7 +284,8 @@
   }
   observer.observe(packageElement);
   window.addEventListener('resize', schedule);
-  channel.subscribe(message => {
+  // Chips with an execution model program and report Flash requests in execution-view.js.
+  if(!execution)channel.subscribe(message => {
     if (!['host:sync', 'host:state'].includes(message.type)) return;
     const image = message.payload.chipPreview;
     const preview = document.querySelector('#chip-image-preview');
@@ -301,7 +302,7 @@
     schedule();
   });
   schedule();
-  return {schedule,scene};
+  return {schedule,scene,blocks,memoryViews};
  }
  window.ChipOpenboxBaseDiagram={attach};
 })();

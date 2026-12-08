@@ -12,16 +12,17 @@
   ]);
   let activity = null;
   let chipPreview = null;
+  let flashRequests = 0;
+  let chipTarget = null; // chip view's device and the build targets it accepts
 
   function send(to, type, payload = {}) {
     frames.get(to).contentWindow.postMessage(channel.envelope('openbox', to, type, payload), '*');
   }
   const headings=window.ChipOpenboxPaneHeading.host({root,send});
-  function state() { return { image: flash.current(), activity, chipPreview }; }
+  function state() { return { image: flash.current(), activity, chipPreview, chipTarget }; }
   function sync(name) { send(name, 'host:sync', state()); }
   function notify() {
-    send('board', 'host:state', state());
-    send('chip', 'host:state', state());
+    for (const name of frames.keys()) send(name, 'host:state', state());
   }
   for (const button of buttons) button.addEventListener('click', () => {
     root.dataset.layout = button.dataset.layout;
@@ -50,11 +51,26 @@
       notify();
       return;
     }
+    if (message.from === 'chip' && message.type === 'chip:target') {
+      const target = message.payload;
+      chipTarget = typeof target.id === 'string' && Array.isArray(target.buildProfiles)
+        ? { id: target.id, label: String(target.label || target.id), buildProfiles: target.buildProfiles.filter(id => typeof id === 'string'), executable: !!target.executable }
+        : null;
+      notify();
+      return;
+    }
+    // The chip reports what it did with a Flash request (programmed or refused).
+    if (message.from === 'chip' && message.type === 'chip:flash' && typeof message.payload.message === 'string') {
+      activity = { workflow: 'flash', status: String(message.payload.status || 'done'), message: message.payload.message };
+      notify();
+      return;
+    }
     if (message.from === 'board' && message.type === 'workflow:request' &&
         workflows.has(message.payload.workflow)) {
       const outcome = workflows.get(message.payload.workflow).request();
       activity = { workflow: outcome.workflow, status: outcome.status, message: outcome.message };
-      if (outcome.workflow === 'flash' && outcome.image) chipPreview = outcome.image;
+      // Each press is a new request, so the chip reprograms even an unchanged image.
+      if (outcome.workflow === 'flash' && outcome.image) chipPreview = { ...outcome.image, request: ++flashRequests };
       notify();
     }
   });

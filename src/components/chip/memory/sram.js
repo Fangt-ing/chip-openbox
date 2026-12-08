@@ -1,5 +1,5 @@
 'use strict';
-// Component storage primitives. No CPU, clock, voltages or programmer behavior.
+// Component storage primitives. The executor and Flash workflow write through program()/sync().
 (() => {
   function create({ baseAddress, rows, wordsPerRow, bitsPerWord, initialValue = null, readOnly = false }) {
     if (!Number.isSafeInteger(baseAddress) || baseAddress < 0 || bitsPerWord !== 8 ||
@@ -41,10 +41,30 @@
       return readBytes(address,bytes.length);
     }
     function writeByte(address, value) { return writeBytes(address,[value])[0]; }
+    // Privileged paths that bypass readOnly: a programmer filling Flash, and the
+    // executor mirroring its memory after a run batch. One notification per call.
+    function program(address, input, {erase=null}={}) {
+      if(erase!==null){values.fill(erase);known.fill(1);}
+      const bytes=Array.from(input);
+      if(bytes.some(value=>!Number.isInteger(value)||value<0||value>255))throw new RangeError('Expected byte values');
+      if(bytes.length){const location=locate(address);locate(address+bytes.length-1);bytes.forEach((value,i)=>{values[location.offset+i]=value;known[location.offset+i]=1;});}
+      revision++;
+      for (const listener of listeners) listener({type:'program',address,count:bytes.length,revision});
+    }
+    function sync(source) {
+      if(source.length!==length)throw new RangeError('Expected a full-size memory copy');
+      let changed=false;
+      for(let i=0;i<length;i++)if(values[i]!==source[i]||!known[i]){values[i]=source[i];known[i]=1;changed=true;}
+      if(!changed)return false;
+      revision++;
+      for (const listener of listeners) listener({type:'sync',revision});
+      return true;
+    }
+    function snapshot() { return values.slice(); }
     return Object.freeze({
       readOnly:!!readOnly,
       geometry:Object.freeze({baseAddress, rows, wordsPerRow, bitsPerWord, length}),
-      locate, readByte, writeByte, readBytes, writeBytes,
+      locate, readByte, writeByte, readBytes, writeBytes, program, sync, snapshot,
       subscribe(listener) { listeners.add(listener); return () => listeners.delete(listener); },
       get revision() { return revision; }
     });

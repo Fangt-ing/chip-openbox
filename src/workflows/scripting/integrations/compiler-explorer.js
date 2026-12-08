@@ -2,7 +2,7 @@
 (() => {
   const API = 'https://godbolt.org/api';
   const profiles = window.ChipOpenboxBuildProfiles;
-  const DEFAULT_TARGET = 'cortex-m85';
+  const DEFAULT_TARGET = Object.values(profiles).find(profile => profile.default)?.id || 'cortex-m85';
   const DEFAULT_COMPILER = profiles[DEFAULT_TARGET].defaultCompiler;
   const defaultFiles = profiles[DEFAULT_TARGET].files;
   let catalogPromise = null;
@@ -32,6 +32,17 @@
     }
   }
 
+  // Which catalog entries can build a profile. SDCC entries are accepted even though
+  // Compiler Explorer cannot link them (supportsBinary: false): linking happens in the browser.
+  function compatibleWith(target, compiler) {
+    const profile = profiles[target];
+    if (profile.toolchain === 'sdcc') return /^sdcc(\d{3}|_trunk)$/.test(compiler.id);
+    if (target === 'desktop') return /^cg\d+$/.test(compiler.id) && /^x86-64 gcc /.test(compiler.name) && compiler.supportsBinary
+      && parseInt(compiler.semver || compiler.name.replace('x86-64 gcc ', ''), 10) >= 12;
+    return /^carmug\d+$/.test(compiler.id) && compiler.supportsBinary
+      && /\/arm-unknown-eabi-gcc$/.test(compiler.exe || '')
+      && parseInt(compiler.semver || compiler.name.match(/\d+/)?.[0], 10) >= (profile.minimumGccMajor || 0);
+  }
   async function getCompilers(target = DEFAULT_TARGET) {
     if (!profiles[target]) throw new Error('Unknown build target.');
     if (!catalogPromise) {
@@ -40,16 +51,11 @@
     }
     const catalog = await catalogPromise;
     if (!Array.isArray(catalog)) throw new Error('Compiler catalog is unavailable.');
-    const compatible = catalog.filter(compiler => target === 'desktop'
-      ? /^cg\d+$/.test(compiler.id) && /^x86-64 gcc /.test(compiler.name) && compiler.supportsBinary
-          && parseInt(compiler.semver || compiler.name.replace('x86-64 gcc ', ''), 10) >= 12
-      : /^carmug\d+$/.test(compiler.id) && compiler.supportsBinary
-          && /\/arm-unknown-eabi-gcc$/.test(compiler.exe || '')
-          && parseInt(compiler.semver || compiler.name.match(/\d+/)?.[0], 10) >= (profiles[target].minimumGccMajor || 0));
+    const compatible = catalog.filter(compiler => compatibleWith(target, compiler));
     compatible.sort((a, b) => b.name.localeCompare(a.name, undefined, { numeric: true }));
     const fallback = profiles[target].defaultCompiler;
     if (!compatible.some(compiler => compiler.id === fallback)) {
-      compatible.unshift({ id: fallback, name: target === 'desktop' ? 'x86-64 gcc 12.2' : 'ARM GCC 13.2.0 (unknown-eabi)' });
+      compatible.unshift({ id: fallback, name: profiles[target].defaultCompilerName || (target === 'desktop' ? 'x86-64 gcc 12.2' : 'ARM GCC 13.2.0 (unknown-eabi)') });
     }
     return compatible;
   }
@@ -181,8 +187,10 @@
     const profile = profiles[target];
     if (!profile) throw new Error('Unknown build target.');
     compiler = compiler || profile.defaultCompiler;
-    const allowed = target === 'desktop' ? /^cg\d+$/.test(compiler) : /^carmug\d+$/.test(compiler);
+    const allowed = profile.toolchain === 'sdcc' ? /^sdcc(\d{3}|_trunk)$/.test(compiler)
+      : target === 'desktop' ? /^cg\d+$/.test(compiler) : /^carmug\d+$/.test(compiler);
     if (!allowed) throw new Error('Select a compiler compatible with the build target.');
+    if (profile.toolchain === 'sdcc') return buildSdcc({ files, compiler, optimization, signal, target, profile });
     const marker = 'CHIP_OPENBOX_' + Math.random().toString(36).slice(2).toUpperCase();
     const payload = projectRequest(files, optimization, marker, profile);
     const response = await request('/compiler/' + encodeURIComponent(compiler) + '/cmake', payload, signal);
@@ -211,6 +219,19 @@
       files: { ...files }, optimization, outputs, image, fingerprint: await fingerprint(image),
       commands: diagnostics ? [{ diagnostics }] : [],
       // CMake reports build-level timing; do not invent per-stage measurements.
+      stages: ['preprocess', 'compile', 'assemble', 'link', 'export'].map(key => ({ key }))
+    };
+  }
+  async function buildSdcc({ files, compiler, optimization, signal, target, profile }) {
+    const catalog = await (catalogPromise || Promise.resolve(null)).catch(() => null);
+    const built = await window.ChipOpenboxSdccBuild.build({ request, files, compiler, optimization, signal, profile, catalog });
+    if (!built.ok) return built;
+    const image = globalThis.ChipOpenboxHex.decodeIntelHex(built.outputs.hex);
+    if (!image.byteCount) throw new Error('The linked SDCC program is empty.');
+    return {
+      ok: true, compiler, provider: 'Compiler Explorer (SDCC) + browser assembler/linker', profileId: target, target: profile.label,
+      files: { ...files }, optimization, outputs: built.outputs, image, debug: built.debug, fingerprint: await fingerprint(image),
+      commands: built.warnings ? [{ diagnostics: built.warnings }] : [],
       stages: ['preprocess', 'compile', 'assemble', 'link', 'export'].map(key => ({ key }))
     };
   }

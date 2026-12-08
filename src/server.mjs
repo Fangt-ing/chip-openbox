@@ -1,34 +1,35 @@
 import http from 'node:http';
 import path from 'node:path';
-import { readFile } from 'node:fs/promises';
+import { readFile, stat } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 
+// Serves the src/ folder read-only on the loopback interface. Any file below src/
+// with a known type is served, so new components and chip targets need no allowlist edit.
 const root = path.dirname(fileURLToPath(import.meta.url));
-const publicFiles = [
-  'openbox.html', 'openbox.css', 'openbox.js',
-  'components/scripts/scripts.html', 'components/scripts/scripts.js', 'components/scripts/scripts.css',
-  'components/scripts/default-content/profiles.js',
-  'components/scripts/visualization/connections.js',
-  'workflows/scripting/scripting.js', 'workflows/scripting/integrations/compiler-explorer.js',
-  'components/chip/chip.html', 'components/chip/chip.css', 'components/chip/chip.js',
-  'components/board/board.html', 'components/board/board.css', 'components/board/board.js',
-  'common/correspondence/intel-hex.js', 'common/component-channel.js',
-  'workflows/flash/flash.js', 'workflows/standalone/standalone.js', 'workflows/debug/debug.js'
-];
-const routes = new Map(publicFiles.map(file => ['/' + file, file]));
-routes.set('/', 'openbox.html');
-const mime = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript' };
+const mime = {
+  '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
+  '.mjs': 'text/javascript; charset=utf-8', '.json': 'application/json; charset=utf-8', '.md': 'text/markdown; charset=utf-8',
+  '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.pdf': 'application/pdf',
+  '.c': 'text/plain; charset=utf-8', '.h': 'text/plain; charset=utf-8', '.ld': 'text/plain; charset=utf-8'
+};
 const server = http.createServer(async (request, response) => {
-  const pathname = new URL(request.url, 'http://127.0.0.1').pathname;
+  const pathname = decodeURIComponent(new URL(request.url, 'http://127.0.0.1').pathname);
   if (request.method === 'GET' && pathname === '/favicon.ico') { response.writeHead(204); response.end(); return; }
-  const file = routes.get(pathname);
-  if (request.method !== 'GET' || !file) { response.writeHead(404); response.end('Not found.'); return; }
+  const file = path.resolve(root, '.' + (pathname === '/' ? '/openbox.html' : pathname));
+  const type = mime[path.extname(file).toLowerCase()];
+  // Refuse anything outside src/, hidden files, the server itself and unknown types.
+  const inside = file.startsWith(root + path.sep);
+  const hidden = path.relative(root, file).split(path.sep).some(part => part.startsWith('.'));
+  if (request.method !== 'GET' || !inside || hidden || !type || file === fileURLToPath(import.meta.url)) {
+    response.writeHead(404); response.end('Not found.'); return;
+  }
   try {
-    const content = await readFile(path.join(root, file));
-    response.writeHead(200, { 'Content-Type': mime[path.extname(file)] + '; charset=utf-8', 'Cache-Control': 'no-store' });
+    if (!(await stat(file)).isFile()) throw new Error('not a file');
+    const content = await readFile(file);
+    response.writeHead(200, { 'Content-Type': type, 'Cache-Control': 'no-store' });
     response.end(content);
   } catch {
-    response.writeHead(500); response.end('Unable to load page asset.');
+    response.writeHead(404); response.end('Not found.');
   }
 });
 server.on('error', error => { console.error(error.message); process.exitCode = 1; });

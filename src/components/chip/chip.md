@@ -17,10 +17,20 @@ Open [chip.html](chip.html) directly or select chip in [openbox](../../openbox.h
 <thead><tr><th>No.</th><th>Instance</th><th>Implemented / missing</th></tr></thead>
 <tbody>
 <tr><td>I1</td><td>Generic Cortex-M85</td><td>Existing 43-unit processor/reference/generic-MCU diagram, nested domains, selected 32-bit memory rows and CMSDK timer detail retained. No manufactured MCU or execution model.</td></tr>
-<tr><td>I2</td><td>C8051F500</td><td>33 datasheet-based units, CIP-51 processor boundary, digital/analog groups, C2/reset contact fan-out, separate CODE/DATA/XDATA byte views and internal inspection views for every unit. No bootloader or compiler profile added.</td></tr>
-<tr><td>I3</td><td>Workflow boundary</td><td>Image handoff remains preview-only. Flash storage programming, standalone execution and debug transactions are not implemented.</td></tr>
+<tr><td>I2</td><td>C8051F500</td><td>33 datasheet-based units, CIP-51 processor boundary, digital/analog groups, C2/reset contact fan-out, separate CODE/DATA/XDATA byte views and internal inspection views for every unit. Executes flashed SDCC images (section 3). No bootloader.</td></tr>
+<tr><td>I3</td><td>Workflow boundary</td><td>Flash programs the C8051F500 CODE memory in this view. Standalone runs, the board Debug workflow and a C2 programmer/debugger connection are not implemented; the Cortex-M85 view refuses images.</td></tr>
 </tbody></table>
 
-## 3. Implementation and extension
+## 3. Run a program (C8051F500)
 
-Implementation choices, the recursive object design, current chipset details and extension rules are maintained together in [implementation.md §2.3](../../../implementation.md#mcu-component). Original datasheet provenance remains beside the retained source documents.
+1. Build the C8051F500 target in scripts, then press **Flash** on the board in openbox. The view programs CODE, performs a power-on reset and reports back to the board. It keeps the image for Reset.
+2. The heading (and the openbox chip heading) has **Reset**, **Step** (one instruction), **Run/Pause**, **Speed** (Real time, 1/10, 1/100, 4 instructions/s, Fastest) and a status text. Real time follows the simulated SYSCLK; the panel reports the achieved ratio.
+3. The **MCU state** panel (top right; collapsed in narrow panes) shows the image, the next instruction with its C line, ACC/B/SP/DPTR, PSW flags, R0–R7, SFRPAGE and IE, the P0–P4 pins, program variables from the debug symbols, simulated time and events (clock changes, crossbar, watchdog, resets). Click an undriven pin to change its input level; this is the placeholder for a board signal.
+4. While running, open unit boxes show live values (PC, decode, registers, SFR page, timers, PCA, port latches/pins …). Longer values are compressed to fit the box; hover for the full text. Open memory cards follow the last access: DATA and XDATA update at most once per second while running and at once on pause, step or opening.
+5. The program stops at an endless loop with interrupts off, erased Flash, or a watchdog/software reset. **What is simulated** in the panel lists the modeled behaviour: the CIP-51 instruction set with datasheet cycle counts, SFR paging with the interrupt page stack, ports P0–P4 with the crossbar enable, Timers 0–3, the PCA watchdog, the internal oscillator divider and both interrupt priority levels. Analog peripherals, UART, SPI, SMBus, CAN, LIN, the external oscillator, PCA capture/compare/PWM, EMIF and Flash self-programming are not simulated.
+
+The execution view is visualization/execution-view.js (controls, panel, live values); the session is [workflows/debug/mcu-session.js](../../workflows/debug/mcu-session.js) and the device model is chip-target/c8051f500/device.js.
+
+## 4. Implementation and extension
+
+Chip-target definitions and extension rules: [chip-target.md](chip-target/chip-target.md). Original datasheet provenance remains beside the retained source documents.

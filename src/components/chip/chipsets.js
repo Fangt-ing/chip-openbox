@@ -2,7 +2,7 @@
 (() => {
   const entries=new Map();
   const ids=nodes=>nodes.flatMap(node=>typeof node==='string'?[node]:ids(node.children));
-  function register({architecture,instance,keywords=''}) {
+  function register({architecture,instance,keywords='',execution=null}) {
     if(instance.architecture!==architecture.id)throw new Error('Instance architecture does not match');
     if(!instance.id||entries.has(instance.id))throw new Error('Duplicate or missing chipset ID');
     const units=[...architecture.blocks,...architecture.mcuBlocks,...instance.blocks];
@@ -21,10 +21,11 @@
       const peers=[memory.peer,...Object.values(memory.netPeers||{}).flatMap(v=>typeof v==='string'?[v]:Object.values(v))];
       if(peers.some(id=>!known.has(id)))throw new Error('Unknown memory peer');
     }
-    entries.set(instance.id,Object.freeze({architecture,instance,keywords}));
+    entries.set(instance.id,Object.freeze({architecture,instance,keywords,execution}));
   }
   register({architecture:window.ChipOpenboxM85Architecture,instance:window.ChipOpenboxGenericM85,keywords:'Arm Cortex M85 generic MCU'});
-  register(window.ChipOpenboxC8051F500);
+  // Execution support is optional per chipset; the C8051F500 runs programs built for it.
+  register({...window.ChipOpenboxC8051F500,execution:window.ChipOpenboxC8051F500Device?.execution||null});
   window.ChipOpenboxUnitViews=Object.freeze({'functional':{attach:options=>window.ChipOpenboxUnitDiagram.attach(options)},'cmsdk-timer':{attach:options=>window.ChipOpenboxTimerView.attach(options)}});
   window.ChipOpenboxChipsets=Object.freeze({defaultId:'c8051f500',get:id=>entries.get(id),list:()=>[...entries.values()].map(({instance,keywords})=>({id:instance.id,label:instance.label,keywords}))});
 })();
