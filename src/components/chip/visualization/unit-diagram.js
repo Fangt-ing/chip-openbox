@@ -139,6 +139,17 @@
    const matrix=svg.getScreenCTM(),inverse=matrix.inverse(),box=card.getBoundingClientRect(),scale=box.width/card.offsetWidth;for(const item of boundary.values()){const old=new DOMPoint(0,item.y).matrixTransform(matrix);item.x=new DOMPoint(item.side==='left'?box.left+card.clientLeft*scale:box.left+(card.clientLeft+card.clientWidth)*scale,old.y).matrixTransform(inverse).x;item.element.setAttribute('cx',item.x);item.label.setAttribute('x',item.x+(item.side==='left'?8:-8));}
    const next=JSON.stringify([[...records.values()].map(r=>[r.x,r.y,r.w,r.h]),[...boundary.values()].map(p=>p.x)]);if(next===signature)return;signature=next;for(const route of routes)drawRoute(route);updateJunctions();objects.finish();
   }
+  // A unit's value text can change after fitting (live execution values). A value that fits is re-centred;
+  // one that needs more room re-runs this card's fit and compact layout with the current texts, so the
+  // boxes and wires are laid out as if the value had been there from the start.
+  svg.addEventListener('unit-value',event=>{
+   const r=records.get(event.target.closest?.('[data-unit]')?.dataset.unit);
+   if(!r||!fitted||r.spec.shape==='mux'||!svg.getScreenCTM())return;
+   const metrics=window.ChipOpenboxUnitBox.fit([r.label,...(r.value?[r.value]:[])]);
+   if(metrics.w<=r.w&&metrics.h<=r.h){r.metrics=metrics;place(r);return;}
+   for(const item of records.values()){item.x=item.spec.x;item.y=item.spec.y;item.w=item.spec.w;item.h=item.spec.h;}
+   fitted=false;compacted=false;signature='';updateEdges();onChange();
+  });
   const observer=new ResizeObserver(()=>{updateEdges();onChange();});observer.observe(card);observer.observe(svg);card.addEventListener('toggle',()=>requestAnimationFrame(()=>{updateEdges();onChange();}));objects.finish();return Object.freeze({updateEdges,port:id=>{const p=boundary.get(id);return card.open&&p?{side:p.side,element:p.element}:null;}});
  }
  window.ChipOpenboxUnitDiagram={attach};

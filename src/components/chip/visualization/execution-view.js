@@ -111,24 +111,15 @@
       syncStores();
       driveViews(state);
     }
-    function liveUnits() {
+    // Live values in the unit boxes; unit-diagram.js resizes a box and re-routes its wires on 'unit-value'.
+    // `all` re-announces unchanged values, e.g. after a card opens.
+    function liveUnits(all = false) {
       for (const [block, unit, text] of execution.liveUnits(session)) {
         const value = document.querySelector('#block-' + block + ' [data-unit="' + unit + '"] .functional-value');
-        if (!value || value.textContent === text) continue;
+        if (!value || (!all && value.textContent === text)) continue;
         value.textContent = text;
-        fitValue(value, text);
+        value.dispatchEvent(new CustomEvent('unit-value', { bubbles: true }));
       }
-    }
-    // Unit boxes are sized once from the diagram's static text; keep the layout and squeeze longer live text into the box.
-    function fitValue(value, text) {
-      const group = value.closest('[data-unit]'), shape = group?.querySelector('rect, path');
-      value.removeAttribute('textLength'); value.removeAttribute('lengthAdjust');
-      let title = group?.querySelector(':scope > title');
-      if (group && !title) { title = document.createElementNS('http://www.w3.org/2000/svg', 'title'); group.prepend(title); }
-      if (title) title.textContent = text;
-      if (!shape || !value.getScreenCTM()) return;
-      const room = shape.getBBox().width - 8;
-      if (room > 0 && value.getComputedTextLength() > room) { value.setAttribute('textLength', room.toFixed(1)); value.setAttribute('lengthAdjust', 'spacingAndGlyphs'); }
     }
 
     // ── Rendering ──
@@ -281,7 +272,7 @@
       if (message.type === 'host:sync' || message.type === 'host:state') flash(message.payload.chipPreview);
     });
     // Unit diagrams mount when their card opens: fill in live values then.
-    document.addEventListener('toggle', () => requestAnimationFrame(() => { shown.clear(); liveUnits(); if (session.lastState) refreshMemory(session.lastState); }), true);
+    document.addEventListener('toggle', () => requestAnimationFrame(() => { shown.clear(); liveUnits(true); if (session.lastState) refreshMemory(session.lastState); }), true);
     render(true);
     return {
       session,
